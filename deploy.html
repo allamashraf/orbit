@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORBIT — Personal Command Center</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=Space+Grotesk:wght@300..700&family=JetBrains+Mono:wght@100..800&display=swap" rel="stylesheet">
+<style>
+/* fonts via Google Fonts CDN for hosted deployment */
+:root{
+  --bg:#101114; --surface:#17181C; --raised:#1E1F24; --line:rgba(235,230,221,.09);
+  --text:#EDE9E0; --muted:#9B978C; --faint:#6A675E; --accent:#FF6B2C; --accent-dim:rgba(255,107,44,.14);
+  --green:#A3C14A; --radius:14px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scrollbar-color:#2C2D33 var(--bg)}
+body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-size:14.5px;line-height:1.5;-webkit-font-smoothing:antialiased}
+::selection{background:var(--accent);color:#101114}
+button{font-family:inherit;cursor:pointer}
+input{font-family:inherit}
+.mono{font-family:'JetBrains Mono',monospace}
+.grotesk{font-family:'Space Grotesk',sans-serif}
+
+/* ---------- layout ---------- */
+.app{display:flex;min-height:100vh}
+.rail{width:232px;flex:none;border-right:1px solid var(--line);padding:26px 18px;display:flex;flex-direction:column;gap:8px;position:sticky;top:0;height:100vh}
+.main{flex:1;min-width:0;padding:34px 40px 60px}
+.inner{max-width:1140px;margin:0 auto}
+.view{display:none;animation:rise .38s cubic-bezier(.22,.8,.3,1)}
+.view.active{display:block}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+/* ---------- rail ---------- */
+.logo{display:flex;align-items:center;gap:11px;padding:2px 8px 22px}
+.logo .mark{width:30px;height:30px;border:1.5px solid var(--text);border-radius:50%;position:relative;flex:none}
+.logo .mark::before{content:'';position:absolute;inset:6px;border:1.5px solid var(--accent);border-radius:50%}
+.logo .mark::after{content:'';position:absolute;top:-4px;left:50%;width:5px;height:5px;background:var(--accent);border-radius:50%;transform:translateX(-50%)}
+.logo .name{font-family:'Space Grotesk';font-weight:700;font-size:19px;letter-spacing:4px}
+.navlabel{font-family:'JetBrains Mono';font-size:10px;letter-spacing:2.5px;color:var(--faint);padding:10px 10px 6px}
+.navitem{display:flex;align-items:center;gap:12px;padding:10px;border-radius:10px;color:var(--muted);text-decoration:none;font-weight:500;font-size:14.5px;border:1px solid transparent;transition:all .18s}
+.navitem svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.navitem:hover{color:var(--text);background:var(--surface)}
+.navitem.on{color:var(--text);background:var(--raised);border-color:var(--line)}
+.navitem.on svg{stroke:var(--accent)}
+.navitem .cnt{margin-left:auto;font-family:'JetBrains Mono';font-size:11px;color:var(--faint)}
+.rail .spacer{flex:1}
+.todaybox{border:1px solid var(--line);background:var(--surface);border-radius:var(--radius);padding:15px 16px}
+.todaybox .cap{font-family:'JetBrains Mono';font-size:10px;letter-spacing:2.5px;color:var(--faint);margin-bottom:9px}
+.todaybox .row{display:flex;justify-content:space-between;align-items:baseline;padding:3px 0}
+.todaybox .row .k{color:var(--muted);font-size:13px}
+.todaybox .row .v{font-family:'Space Grotesk';font-weight:700;font-size:16px}
+.todaybox .row .v em{font-style:normal;color:var(--accent)}
+
+/* ---------- generic ---------- */
+.eyebrow{font-family:'JetBrains Mono';font-size:11px;letter-spacing:3px;color:var(--accent);text-transform:uppercase}
+h1.page{font-family:'Space Grotesk';font-weight:700;font-size:34px;letter-spacing:-.5px;line-height:1.15;margin-top:8px}
+.sub{color:var(--muted);margin-top:6px;font-size:15px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
+.card h3{font-size:15.5px;font-weight:600}
+.card .cap{font-family:'JetBrains Mono';font-size:10.5px;letter-spacing:2.2px;color:var(--faint);text-transform:uppercase}
+.grid{display:grid;gap:16px}
+.dash-grid>*,.ana-grid>*,.proj-grid>*{min-width:0}
+.card{min-width:0}
+.addrow input{min-width:0}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--text);padding:9px 16px;font-weight:600;font-size:13.5px;transition:all .18s}
+.btn:hover{border-color:rgba(235,230,221,.25)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#16130F}
+.btn.primary:hover{background:#FF7D42}
+.btn.ghost{background:transparent}
+.btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bar{height:6px;border-radius:3px;background:rgba(235,230,221,.09);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:3px;transition:width .6s cubic-bezier(.22,.8,.3,1)}
+.chip{display:inline-flex;align-items:center;gap:6px;font-family:'JetBrains Mono';font-size:10.5px;letter-spacing:1.2px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);text-transform:uppercase}
+.chip .dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.chip.done{color:var(--green)} .chip.done .dot{background:var(--green)}
+.chip.paused{color:var(--faint)} .chip.paused .dot{background:var(--faint)}
+
+/* ---------- dashboard ---------- */
+.mission{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);margin-top:26px;overflow:hidden}
+.mission .cell{padding:18px 22px;border-right:1px solid var(--line)}
+.mission .cell:last-child{border-right:none}
+.mission .k{font-family:'JetBrains Mono';font-size:10.5px;letter-spacing:2.2px;color:var(--faint);text-transform:uppercase}
+.mission .v{font-family:'Space Grotesk';font-weight:700;font-size:29px;margin-top:5px;line-height:1.1}
+.mission .v small{font-size:15px;color:var(--muted);font-weight:500}
+.mission .v em{font-style:normal;color:var(--accent)}
+.dash-grid{display:grid;grid-template-columns:1.65fr 1fr;gap:16px;margin-top:16px}
+.task{display:flex;align-items:flex-start;gap:13px;padding:13px 4px;border-bottom:1px solid var(--line)}
+.task:last-of-type{border-bottom:none}
+.check{width:22px;height:22px;flex:none;border:1.5px solid rgba(235,230,221,.3);border-radius:7px;background:transparent;display:flex;align-items:center;justify-content:center;margin-top:1px;transition:all .18s}
+.check svg{width:13px;height:13px;stroke:#16130F;stroke-width:3.2;fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.5);transition:all .18s}
+.check:hover{border-color:var(--accent)}
+.task.done .check{background:var(--accent);border-color:var(--accent)}
+.task.done .check svg{opacity:1;transform:scale(1)}
+.task .tt{flex:1;min-width:0}
+.task .tt .t{font-weight:550;font-size:15px}
+.task.done .tt .t{color:var(--faint);text-decoration:line-through}
+.task .tt .m{font-size:12.5px;color:var(--faint);margin-top:1px}
+.task .pri{font-family:'JetBrains Mono';font-size:10px;letter-spacing:1.5px;padding:3px 8px;border-radius:6px;margin-top:3px}
+.pri.high{color:#FF8A50;background:var(--accent-dim)}
+.pri.med{color:var(--muted);background:rgba(235,230,221,.06)}
+.pri.low{color:var(--faint);background:rgba(235,230,221,.04)}
+.addrow{display:flex;gap:10px;margin-top:14px}
+.addrow input{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:10px 14px;font-size:14px;outline:none;transition:border .18s}
+.addrow input:focus{border-color:var(--accent)}
+.addrow input::placeholder{color:var(--faint)}
+.ring-wrap{display:flex;align-items:center;gap:20px}
+.ring-num{font-family:'Space Grotesk';font-weight:700;font-size:34px}
+.mini-proj{display:flex;align-items:center;gap:14px;padding:12px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.mini-proj:last-child{border-bottom:none}
+.mini-proj:hover .mp-name{color:var(--accent)}
+.mp-name{font-weight:550;transition:color .15s}
+.mp-meta{font-size:12.5px;color:var(--faint)}
+.mp-right{margin-left:auto;text-align:right;min-width:110px}
+.mp-right .bar{margin-top:6px}
+.weekbars{display:flex;align-items:flex-end;gap:10px;height:104px;margin-top:16px}
+.weekbars .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;height:100%;justify-content:flex-end}
+.weekbars .col i{display:block;width:100%;max-width:34px;background:#33343B;border-radius:5px 5px 2px 2px;transition:height .6s cubic-bezier(.22,.8,.3,1)}
+.weekbars .col.hot i{background:var(--accent)}
+.weekbars .col span{font-family:'JetBrains Mono';font-size:10px;letter-spacing:1.5px;color:var(--faint)}
+.weekbars .col.hot span{color:var(--text)}
+
+/* ---------- projects ---------- */
+.proj-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:26px}
+.pcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:24px;cursor:pointer;transition:all .2s;text-align:left;width:100%;color:var(--text)}
+.pcard:hover{border-color:rgba(255,107,44,.45);transform:translateY(-2px)}
+.pcard .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.pcard h3{font-family:'Space Grotesk';font-size:20px;font-weight:700;letter-spacing:-.2px;line-height:1.25}
+.pcard .area{font-family:'JetBrains Mono';font-size:10.5px;letter-spacing:2px;color:var(--faint);text-transform:uppercase;margin-top:5px}
+.pcard .stats{display:flex;gap:22px;margin-top:18px}
+.pcard .stats .s .n{font-family:'Space Grotesk';font-weight:700;font-size:19px}
+.pcard .stats .s .l{font-size:11.5px;color:var(--faint)}
+.pcard .bar{margin-top:16px}
+.pcard .foot{display:flex;justify-content:space-between;margin-top:10px;font-size:12.5px;color:var(--muted)}
+.pcard .foot b{color:var(--text);font-family:'JetBrains Mono';font-weight:600}
+.detail-head{display:flex;align-items:flex-start;gap:16px;margin-top:6px}
+.detail-head .back{margin-top:4px}
+
+/* ---------- focus ---------- */
+.focus-wrap{max-width:640px;margin:8px auto 0;text-align:center}
+.modes{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px;gap:4px;margin-top:26px}
+.modes button{border:none;background:transparent;color:var(--muted);font-weight:600;font-size:13.5px;padding:9px 20px;border-radius:999px;transition:all .18s}
+.modes button.on{background:var(--accent);color:#16130F}
+.dial{position:relative;width:340px;height:340px;margin:34px auto 6px}
+.dial svg{transform:rotate(-90deg)}
+.dial .track{stroke:rgba(235,230,221,.08)}
+.dial .prog{stroke:var(--accent);stroke-linecap:round;transition:stroke-dashoffset .3s linear}
+.dial .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.dial .time{font-family:'Space Grotesk';font-weight:700;font-size:76px;letter-spacing:-1px;line-height:1;font-variant-numeric:tabular-nums}
+.dial .state{font-family:'JetBrains Mono';font-size:11px;letter-spacing:3px;color:var(--muted);margin-top:10px;text-transform:uppercase}
+.dial .state em{font-style:normal;color:var(--accent)}
+.controls{display:flex;gap:12px;justify-content:center;margin-top:22px}
+.controls .btn{padding:13px 28px;font-size:15px;border-radius:12px}
+.dots{display:flex;gap:9px;justify-content:center;margin-top:26px}
+.dots i{width:9px;height:9px;border-radius:50%;background:rgba(235,230,221,.15)}
+.dots i.full{background:var(--accent)}
+.focus-note{color:var(--muted);margin-top:14px;font-size:14px}
+.focus-note b{color:var(--text)}
+
+/* ---------- analytics ---------- */
+.ana-grid{display:grid;grid-template-columns:1.65fr 1fr;gap:16px;margin-top:26px}
+.insight{display:flex;gap:14px;padding:15px 2px;border-bottom:1px solid var(--line)}
+.insight:last-child{border-bottom:none}
+.insight .ic{width:36px;height:36px;flex:none;border-radius:10px;background:var(--accent-dim);display:flex;align-items:center;justify-content:center}
+.insight .ic svg{width:18px;height:18px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.insight .it{font-weight:600;font-size:14.5px}
+.insight .id{color:var(--muted);font-size:13px;margin-top:1px}
+.hbar-row{display:grid;grid-template-columns:142px 1fr 52px;align-items:center;gap:14px;padding:9px 0}
+.hbar-row .nm{font-size:13.5px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbar-row .vl{font-family:'JetBrains Mono';font-size:12px;color:var(--muted);text-align:right}
+.legend{display:flex;gap:18px;font-family:'JetBrains Mono';font-size:10.5px;letter-spacing:1.5px;color:var(--faint);margin-top:12px;text-transform:uppercase}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
+
+/* ---------- toast / misc ---------- */
+#toast{position:fixed;bottom:28px;left:50%;transform:translate(-50%,80px);background:var(--raised);border:1px solid rgba(255,107,44,.5);color:var(--text);padding:13px 22px;border-radius:12px;font-weight:600;font-size:14px;opacity:0;transition:all .35s cubic-bezier(.22,.8,.3,1);z-index:50;pointer-events:none;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast b{color:var(--accent)}
+.mobilebar{display:none}
+@media (max-width:900px){
+  .rail{display:none}
+  .main{padding:22px 18px 110px}
+  h1.page{font-size:27px}
+  .mission{grid-template-columns:repeat(2,1fr)}
+  .mission .cell{border-bottom:1px solid var(--line)}
+  .dash-grid,.ana-grid{grid-template-columns:1fr}
+  .proj-grid{grid-template-columns:1fr}
+  .dial{width:290px;height:290px}
+  .dial .time{font-size:62px}
+  .mobilebar{display:flex;position:fixed;top:0;left:0;right:0;z-index:40;background:rgba(16,17,20,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:13px 18px;align-items:center;gap:10px}
+  .mobilebar .name{font-family:'Space Grotesk';font-weight:700;letter-spacing:4px;font-size:16px}
+  .tabbar{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:40;background:rgba(16,17,20,.94);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+  .tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--faint);text-decoration:none;font-size:10.5px;font-weight:600;padding:6px 0;border-radius:10px}
+  .tabbar a svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .tabbar a.on{color:var(--accent)}
+  .app{padding-top:52px}
+}
+@media (min-width:901px){.tabbar{display:none}}
+</style>
+</head>
+<body>
+<div class="mobilebar">
+  <div class="logo" style="padding:0"><div class="mark"></div></div>
+  <div class="name">ORBIT</div>
+  <div class="mono" id="mb-date" style="margin-left:auto;font-size:11px;color:var(--muted);letter-spacing:1.5px"></div>
+</div>
+
+<div class="app">
+  <aside class="rail">
+    <div class="logo"><div class="mark"></div><div class="name">ORBIT</div></div>
+    <div class="navlabel">COMMAND</div>
+    <a class="navitem" data-nav="dashboard" href="#/dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>Dashboard</a>
+    <a class="navitem" data-nav="projects" href="#/projects"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>Projects<span class="cnt" id="nav-proj-count"></span></a>
+    <a class="navitem" data-nav="focus" href="#/focus"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></svg>Focus</a>
+    <a class="navitem" data-nav="analytics" href="#/analytics"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>Analytics</a>
+    <div class="spacer"></div>
+    <div class="todaybox">
+      <div class="cap">TODAY · <span id="tb-date"></span></div>
+      <div class="row"><span class="k">Focus</span><span class="v" id="tb-focus">0<em>h</em> 0<em>m</em></span></div>
+      <div class="row"><span class="k">Tasks done</span><span class="v" id="tb-tasks">0/0</span></div>
+      <div class="row"><span class="k">Streak</span><span class="v" id="tb-streak">0 <em>days</em></span></div>
+    </div>
+  </aside>
+
+  <main class="main"><div class="inner">
+
+    <!-- DASHBOARD -->
+    <section class="view" id="v-dashboard">
+      <div class="eyebrow" id="dash-date"></div>
+      <h1 class="page" id="dash-greet"></h1>
+      <p class="sub" id="dash-sub"></p>
+      <div class="mission">
+        <div class="cell"><div class="k">Focus today</div><div class="v" id="m-focus">0<small>h</small> 0<small>m</small></div></div>
+        <div class="cell"><div class="k">Priorities done</div><div class="v" id="m-tasks">0/0</div></div>
+        <div class="cell"><div class="k">Day streak</div><div class="v"><em id="m-streak">0</em> <small>days</small></div></div>
+        <div class="cell"><div class="k">Week goal</div><div class="v" id="m-goal">0<small>%</small></div></div>
+      </div>
+      <div class="dash-grid">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:baseline">
+            <h3>Today's priorities</h3><span class="cap" id="pri-count"></span>
+          </div>
+          <div id="today-list" style="margin-top:8px"></div>
+          <div class="addrow">
+            <input id="new-task" type="text" placeholder="Add a priority for today…  (Enter)">
+            <button class="btn primary" id="add-task-btn"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add</button>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div class="card">
+            <div class="cap">Today's completion</div>
+            <div class="ring-wrap" style="margin-top:14px">
+              <svg width="92" height="92" viewBox="0 0 92 92">
+                <circle cx="46" cy="46" r="40" fill="none" stroke="rgba(235,230,221,.08)" stroke-width="7"/>
+                <circle id="ring" cx="46" cy="46" r="40" fill="none" stroke="#FF6B2C" stroke-width="7" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="251.3" transform="rotate(-90 46 46)" style="transition:stroke-dashoffset .6s cubic-bezier(.22,.8,.3,1)"/>
+              </svg>
+              <div><div class="ring-num" id="ring-num">0%</div><div style="color:var(--muted);font-size:13px" id="ring-sub"></div></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="cap">Focus this week</div>
+            <div class="weekbars" id="weekbars"></div>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline">
+          <h3>Active projects</h3>
+          <a href="#/projects" style="color:var(--accent);font-weight:600;font-size:13.5px;text-decoration:none">View all →</a>
+        </div>
+        <div id="mini-projects" style="margin-top:8px"></div>
+      </div>
+    </section>
+
+    <!-- PROJECTS -->
+    <section class="view" id="v-projects">
+      <div id="proj-list-wrap">
+        <div class="eyebrow">Portfolio</div>
+        <h1 class="page">Projects</h1>
+        <p class="sub">Every project, its real status, and the work left inside it. Progress is computed from tasks — check one off and everything updates.</p>
+        <div class="proj-grid" id="proj-grid"></div>
+      </div>
+      <div id="proj-detail" style="display:none">
+        <div class="detail-head">
+          <button class="btn ghost back" id="back-btn">← All projects</button>
+          <div style="flex:1">
+            <div class="eyebrow" id="pd-area"></div>
+            <h1 class="page" id="pd-name" style="margin-top:4px"></h1>
+            <p class="sub" id="pd-meta"></p>
+          </div>
+          <span class="chip" id="pd-status"></span>
+        </div>
+        <div class="card" style="margin-top:24px">
+          <div style="display:flex;justify-content:space-between;align-items:baseline">
+            <h3>Tasks</h3><span class="cap" id="pd-count"></span>
+          </div>
+          <div class="bar" style="margin-top:14px"><i id="pd-bar" style="width:0%"></i></div>
+          <div id="pd-tasks" style="margin-top:10px"></div>
+          <div class="addrow">
+            <input id="pd-new-task" type="text" placeholder="Add a task to this project…  (Enter)">
+            <button class="btn primary" id="pd-add-btn"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FOCUS -->
+    <section class="view" id="v-focus">
+      <div class="focus-wrap">
+        <div class="eyebrow">Deep work</div>
+        <h1 class="page">Focus</h1>
+        <p class="sub">One thing at a time. Finished sessions land on your dashboard and analytics automatically.</p>
+        <div class="modes" id="modes">
+          <button data-mode="focus" class="on">Focus · 25</button>
+          <button data-mode="short">Short break · 5</button>
+          <button data-mode="long">Long break · 15</button>
+        </div>
+        <div class="dial">
+          <svg width="340" height="340" viewBox="0 0 340 340">
+            <circle class="track" cx="170" cy="170" r="158" fill="none" stroke-width="6"/>
+            <circle class="prog" id="dial-prog" cx="170" cy="170" r="158" fill="none" stroke-width="6" stroke-dasharray="992.7" stroke-dashoffset="0"/>
+          </svg>
+          <div class="center">
+            <div class="time" id="dial-time">25:00</div>
+            <div class="state" id="dial-state">READY · <em>FOCUS</em></div>
+          </div>
+        </div>
+        <div class="controls">
+          <button class="btn ghost" id="t-reset"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg>Reset</button>
+          <button class="btn primary" id="t-toggle" style="min-width:150px;justify-content:center"><svg viewBox="0 0 24 24" id="t-toggle-ic"><path d="M7 4.5v15l13-7.5-13-7.5Z"/></svg><span id="t-toggle-tx">Start</span></button>
+        </div>
+        <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+        <p class="focus-note" id="focus-note"></p>
+      </div>
+    </section>
+
+    <!-- ANALYTICS -->
+    <section class="view" id="v-analytics">
+      <div class="eyebrow">Review</div>
+      <h1 class="page">Analytics</h1>
+      <p class="sub">What your week actually looked like — computed from your tasks and focus sessions, not vanity metrics.</p>
+      <div class="ana-grid">
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:baseline">
+              <h3>Focus minutes · last 7 days</h3><span class="cap" id="ana-total"></span>
+            </div>
+            <div id="chart-bars" style="margin-top:18px"></div>
+            <div class="legend"><span><i style="background:#33343B"></i>Focus</span><span><i style="background:#FF6B2C"></i>Today / peak</span></div>
+          </div>
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:baseline">
+              <h3>Tasks completed · last 7 days</h3><span class="cap" id="ana-rate"></span>
+            </div>
+            <div id="chart-line" style="margin-top:14px"></div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div class="card">
+            <div class="cap">Focus by project · this week</div>
+            <div id="chart-hbars" style="margin-top:12px"></div>
+          </div>
+          <div class="card">
+            <div class="cap">Insights</div>
+            <div id="insights" style="margin-top:6px"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div></main>
+</div>
+
+<nav class="tabbar">
+  <a data-nav="dashboard" href="#/dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>Home</a>
+  <a data-nav="projects" href="#/projects"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>Projects</a>
+  <a data-nav="focus" href="#/focus"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></svg>Focus</a>
+  <a data-nav="analytics" href="#/analytics"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>Stats</a>
+</nav>
+
+<div id="toast"></div>
+<script>
+/* ============================== STORE ============================== */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+let uid = 1; const nid = () => 't' + (Date.now().toString(36)) + (uid++);
+const SEED = {
+  projects: [
+    {id:'cs111', name:'CS111 — Programming Fundamentals', area:'University · EUI', status:'active', due:'Final exam · Jan 12', focus:190, tasks:[
+      {id:nid(), title:'Finish the Functions Part 2 worksheet', done:false, pri:'high', today:true},
+      {id:nid(), title:'Trace 10 nested-loop questions by hand', done:true, pri:'med', today:true},
+      {id:nid(), title:'Build the term-project game skeleton', done:false, pri:'high', today:true},
+      {id:nid(), title:'Review lecture notes — arrays', done:false, pri:'med', today:false},
+      {id:nid(), title:'Book a lab practice slot', done:true, pri:'low', today:false}]},
+    {id:'calc', name:'Calculus I — MA111', area:'University · EUI', status:'active', due:'Assignment · Dec 10', focus:140, tasks:[
+      {id:nid(), title:'Assignment 1 — questions 9 to 15', done:false, pri:'high', today:true},
+      {id:nid(), title:"L'Hôpital practice set", done:true, pri:'med', today:false},
+      {id:nid(), title:'Curve sketching drills', done:false, pri:'med', today:false}]},
+    {id:'film', name:'Short Film — “Static”', area:'Creator · CINE 26', status:'active', due:'Cut v2 · Dec 20', focus:230, tasks:[
+      {id:nid(), title:'Colour grade the night scenes', done:false, pri:'high', today:true},
+      {id:nid(), title:'Score shortlist — 3 composers', done:true, pri:'med', today:false},
+      {id:nid(), title:'Export festival stills', done:false, pri:'low', today:false},
+      {id:nid(), title:'Write the festival synopsis', done:true, pri:'med', today:false}]},
+    {id:'folio', name:'Portfolio Redesign', area:'Career · GTM', status:'active', due:'Launch · Dec 28', focus:95, tasks:[
+      {id:nid(), title:'Rewrite the case-study page', done:false, pri:'med', today:false},
+      {id:nid(), title:'Compress hero media', done:true, pri:'low', today:false}]},
+    {id:'essay', name:'Video Essay — “Why Sequels Fail”', area:'Creator · YouTube', status:'paused', due:'Script · January', focus:40, tasks:[
+      {id:nid(), title:'Outline act two', done:false, pri:'low', today:false},
+      {id:nid(), title:'Collect B-roll references', done:false, pri:'low', today:false}]},
+    {id:'gym', name:'Strength Block — 12 Weeks', area:'Health', status:'active', due:'Week 6 of 12', focus:60, tasks:[
+      {id:nid(), title:'Session B — squats + rows', done:true, pri:'med', today:true},
+      {id:nid(), title:"Log this week's numbers", done:false, pri:'low', today:false}]}
+  ],
+  todayExtra: [],
+  week: [ {d:'THU',focus:65,done:4},{d:'FRI',focus:40,done:3},{d:'SAT',focus:95,done:6},{d:'SUN',focus:25,done:2},{d:'MON',focus:110,done:7},{d:'TUE',focus:80,done:5},{d:'WED',focus:35,done:0,today:true} ],
+  todayFocus: 35, streak: 6, weekGoalHours: 12, sessionsToday: 1
+};
+let S;
+try { S = JSON.parse(localStorage.getItem('orbit-v1')) || JSON.parse(JSON.stringify(SEED)); }
+catch(e){ S = JSON.parse(JSON.stringify(SEED)); }
+const save = () => { try{ localStorage.setItem('orbit-v1', JSON.stringify(S)); }catch(e){} };
+
+/* ============================== HELPERS ============================== */
+const fmtHM = m => Math.floor(m/60) + 'h ' + (m%60) + 'm';
+const projTasks = p => p.tasks;
+const prog = p => p.tasks.length ? Math.round(p.tasks.filter(t=>t.done).length / p.tasks.length * 100) : 0;
+function todayTasks(){
+  const list = [];
+  S.projects.forEach(p => p.tasks.forEach(t => { if(t.today) list.push({...t, proj:p.name, pid:p.id}); }));
+  S.todayExtra.forEach(t => list.push({...t, proj:'Personal', pid:null}));
+  return list;
+}
+function toast(html){
+  const el = $('#toast'); el.innerHTML = html; el.classList.add('show');
+  clearTimeout(el._t); el._t = setTimeout(()=>el.classList.remove('show'), 3400);
+}
+const checkSVG = '<svg viewBox="0 0 24 24"><path d="M4 12.5 9.5 18 20 6.5"/></svg>';
+function taskRow(t, projName, scope){
+  return `<div class="task ${t.done?'done':''}">
+    <button class="check" data-check="${scope}" data-pid="${t.pid||''}" data-tid="${t.id}" aria-label="toggle task">${checkSVG}</button>
+    <div class="tt"><div class="t">${t.title}</div><div class="m">${projName}</div></div>
+    <span class="pri ${t.pri}">${t.pri.toUpperCase()}</span></div>`;
+}
+
+/* ============================== RENDER: SHARED ============================== */
+function renderShared(){
+  const tt = todayTasks(), done = tt.filter(t=>t.done).length;
+  $('#tb-focus').innerHTML = Math.floor(S.todayFocus/60) + '<em>h</em> ' + (S.todayFocus%60) + '<em>m</em>';
+  $('#tb-tasks').textContent = done + '/' + tt.length;
+  $('#tb-streak').innerHTML = S.streak + ' <em>days</em>';
+  $('#nav-proj-count').textContent = S.projects.filter(p=>p.status==='active').length + ' active';
+  const now = new Date();
+  const dstr = now.toLocaleDateString('en-GB',{weekday:'short', day:'numeric', month:'short'}).toUpperCase();
+  $('#tb-date').textContent = dstr; $('#mb-date').textContent = dstr;
+}
+
+/* ============================== RENDER: DASHBOARD ============================== */
+function renderDashboard(){
+  const now = new Date(), h = now.getHours();
+  const greet = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  $('#dash-date').textContent = now.toLocaleDateString('en-GB',{weekday:'long', day:'numeric', month:'long', year:'numeric'});
+  $('#dash-greet').textContent = greet + ', Allam.';
+  const tt = todayTasks(), done = tt.filter(t=>t.done).length;
+  $('#dash-sub').textContent = done === tt.length && tt.length
+    ? 'Everything on today’s list is done. Protect the streak — or start tomorrow’s first task now.'
+    : `You have ${tt.length - done} priorit${tt.length-done===1?'y':'ies'} left today. The film grade is the one that matters most.`;
+  $('#m-focus').innerHTML = Math.floor(S.todayFocus/60) + '<small>h</small> ' + (S.todayFocus%60) + '<small>m</small>';
+  $('#m-tasks').textContent = done + '/' + tt.length;
+  $('#m-streak').textContent = S.streak;
+  const weekMin = S.week.reduce((a,d)=>a+d.focus,0);
+  $('#m-goal').innerHTML = Math.min(100, Math.round(weekMin/(S.weekGoalHours*60)*100)) + '<small>%</small>';
+  $('#pri-count').textContent = done + ' OF ' + tt.length + ' DONE';
+  $('#today-list').innerHTML = tt.length ? tt.map(t => taskRow(t, t.proj, 'today')).join('') : '<p style="color:var(--muted);padding:12px 2px">Nothing scheduled. Add your first priority below.</p>';
+  const pct = tt.length ? Math.round(done/tt.length*100) : 0;
+  $('#ring').style.strokeDashoffset = (251.3 * (1 - pct/100)).toFixed(1);
+  $('#ring-num').textContent = pct + '%';
+  $('#ring-sub').textContent = done + ' of ' + tt.length + ' priorities complete';
+  const max = Math.max(...S.week.map(d=>d.focus), 1);
+  $('#weekbars').innerHTML = S.week.map(d =>
+    `<div class="col ${d.today?'hot':''}"><i style="height:${Math.max(6, d.focus/max*100)}%"></i><span>${d.today?'NOW':d.d}</span></div>`).join('');
+  $('#mini-projects').innerHTML = S.projects.filter(p=>p.status==='active').slice(0,4).map(p =>
+    `<div class="mini-proj" data-open-proj="${p.id}">
+       <div><div class="mp-name">${p.name}</div><div class="mp-meta">${p.due}</div></div>
+       <div class="mp-right"><span class="mono" style="font-size:12px;color:var(--muted)">${p.tasks.filter(t=>t.done).length}/${p.tasks.length} tasks · ${prog(p)}%</span><div class="bar"><i style="width:${prog(p)}%"></i></div></div>
+     </div>`).join('');
+}
+
+/* ============================== RENDER: PROJECTS ============================== */
+let currentProj = null;
+function renderProjects(){
+  $('#proj-grid').innerHTML = S.projects.map(p => {
+    const d = p.tasks.filter(t=>t.done).length;
+    const st = p.status==='active' ? '<span class="chip"><span class="dot"></span>Active</span>'
+             : p.status==='done' ? '<span class="chip done"><span class="dot"></span>Complete</span>'
+             : '<span class="chip paused"><span class="dot"></span>Paused</span>';
+    return `<button class="pcard" data-open-proj="${p.id}">
+      <div class="top"><div><h3>${p.name}</h3><div class="area">${p.area}</div></div>${st}</div>
+      <div class="stats">
+        <div class="s"><div class="n">${prog(p)}%</div><div class="l">complete</div></div>
+        <div class="s"><div class="n">${d}/${p.tasks.length}</div><div class="l">tasks</div></div>
+        <div class="s"><div class="n">${fmtHM(p.focus)}</div><div class="l">focused</div></div>
+      </div>
+      <div class="bar"><i style="width:${prog(p)}%"></i></div>
+      <div class="foot"><span>${p.due}</span><b>${p.tasks.length-d} OPEN</b></div>
+    </button>`;
+  }).join('');
+  if (currentProj) renderDetail();
+}
+function renderDetail(){
+  const p = S.projects.find(x=>x.id===currentProj); if(!p) return;
+  $('#proj-list-wrap').style.display = 'none';
+  $('#proj-detail').style.display = 'block';
+  $('#pd-area').textContent = p.area;
+  $('#pd-name').textContent = p.name;
+  const d = p.tasks.filter(t=>t.done).length;
+  $('#pd-meta').textContent = p.due + ' · ' + fmtHM(p.focus) + ' focused so far';
+  $('#pd-status').innerHTML = p.status==='active' ? '<span class="dot"></span>Active' : '<span class="dot"></span>' + p.status;
+  $('#pd-count').textContent = d + ' OF ' + p.tasks.length + ' DONE';
+  $('#pd-bar').style.width = prog(p) + '%';
+  $('#pd-tasks').innerHTML = p.tasks.map(t => taskRow({...t, pid:p.id}, p.area, 'project')).join('') || '<p style="color:var(--muted);padding:10px 2px">No tasks yet.</p>';
+}
+function openProject(id){
+  currentProj = id;
+  $('#proj-list-wrap').style.display = 'none';
+  renderDetail();
+  if (location.hash !== '#/projects') history.replaceState(null,'','#/projects');
+  showView('projects');
+  window.scrollTo({top:0});
+}
+
+/* ============================== RENDER: ANALYTICS ============================== */
+function renderAnalytics(){
+  const total = S.week.reduce((a,d)=>a+d.focus,0);
+  $('#ana-total').textContent = 'TOTAL ' + fmtHM(total).toUpperCase();
+  const max = Math.max(...S.week.map(d=>d.focus), 1), W = 640, H = 190, bw = 52, gap = (W - 7*bw)/6;
+  $('#chart-bars').innerHTML = `<svg viewBox="0 0 ${W} ${H+34}" style="width:100%">
+    ${S.week.map((d,i)=>{ const bh = Math.max(4, d.focus/max*(H-28)), x = i*(bw+gap), y = H-bh;
+      return `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="5" fill="${d.today||d.focus===max?'#FF6B2C':'#33343B'}"/>
+      <text x="${x+bw/2}" y="${y-9}" text-anchor="middle" fill="#9B978C" font-family="JetBrains Mono" font-size="12">${d.focus}</text>
+      <text x="${x+bw/2}" y="${H+22}" text-anchor="middle" fill="${d.today?'#EDE9E0':'#6A675E'}" font-family="JetBrains Mono" font-size="11">${d.today?'NOW':d.d}</text>`;}).join('')}
+  </svg>`;
+  const doneArr = S.week.map(d=>d.done), dmax = Math.max(...doneArr, 1);
+  const pts = doneArr.map((v,i)=> [26 + i*((W-52)/6), 120 - (v/dmax)*96]);
+  const line = pts.map(p=>p.map(n=>n.toFixed(1)).join(',')).join(' ');
+  $('#chart-line').innerHTML = `<svg viewBox="0 0 ${W} 150" style="width:100%">
+    <polygon points="26,132 ${line} ${W-26},132" fill="rgba(255,107,44,.10)"/>
+    <polyline points="${line}" fill="none" stroke="#FF6B2C" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    ${pts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="#101114" stroke="#FF6B2C" stroke-width="2.5"/><text x="${p[0]}" y="${p[1]-12}" text-anchor="middle" fill="#9B978C" font-family="JetBrains Mono" font-size="12">${doneArr[i]}</text>`).join('')}
+    ${S.week.map((d,i)=>`<text x="${26 + i*((W-52)/6)}" y="148" text-anchor="middle" fill="#6A675E" font-family="JetBrains Mono" font-size="10.5">${d.today?'NOW':d.d}</text>`).join('')}
+  </svg>`;
+  const totalDone = doneArr.reduce((a,b)=>a+b,0);
+  $('#ana-rate').textContent = totalDone + ' TASKS THIS WEEK';
+  const sorted = [...S.projects].sort((a,b)=>b.focus-a.focus).slice(0,5), fmax = Math.max(...sorted.map(p=>p.focus),1);
+  $('#chart-hbars').innerHTML = sorted.map(p =>
+    `<div class="hbar-row"><div class="nm">${p.name.split('—')[0].trim()}</div><div class="bar"><i style="width:${Math.round(p.focus/fmax*100)}%"></i></div><div class="vl">${fmtHM(p.focus)}</div></div>`).join('');
+  const best = S.week.reduce((a,d)=> d.focus > a.focus ? d : a, S.week[0]);
+  const dayName = {THU:'Thursday',FRI:'Friday',SAT:'Saturday',SUN:'Sunday',MON:'Monday',TUE:'Tuesday',WED:'Wednesday'}[best.d];
+  const topProj = sorted[0];
+  const tt = todayTasks(), trate = tt.length ? Math.round(tt.filter(t=>t.done).length/tt.length*100) : 0;
+  const avg = Math.round(total/7);
+  const ic = p => `<div class="ic"><svg viewBox="0 0 24 24">${p}</svg></div>`;
+  $('#insights').innerHTML = `
+    <div class="insight">${ic('<path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2Z"/>')}<div><div class="it">${dayName} is your peak day</div><div class="id">${best.focus} focused minutes — schedule hard work there.</div></div></div>
+    <div class="insight">${ic('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>')}<div><div class="it">${fmtHM(avg)} average daily focus</div><div class="id">${total >= S.weekGoalHours*60 ? 'Week goal reached. Raise it.' : Math.round(total/(S.weekGoalHours*60)*100) + '% of your ' + S.weekGoalHours + 'h week goal.'}</div></div></div>
+    <div class="insight">${ic('<path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z"/>')}<div><div class="it">“${topProj.name.split('—')[0].trim()}” absorbs the most focus</div><div class="id">${fmtHM(topProj.focus)} this week — ${prog(topProj)}% of its tasks are done.</div></div></div>
+    <div class="insight">${ic('<path d="M20 6 9 17l-5-5"/>')}<div><div class="it">Today's completion is at ${trate}%</div><div class="id">${trate===100 ? 'Clean sheet. The streak is safe.' : 'Finishing today keeps the ' + S.streak + '-day streak alive.'}</div></div></div>`;
+}
+
+/* ============================== MUTATIONS ============================== */
+function toggleTask(pid, tid, scope){
+  let t;
+  if (scope === 'today' && !pid) { t = S.todayExtra.find(x=>x.id===tid); }
+  else { const p = S.projects.find(x=>x.id===pid); t = p && p.tasks.find(x=>x.id===tid); }
+  if (!t) return;
+  t.done = !t.done;
+  if (t.today || scope==='today') { /* keep week done count in sync for today */
+    const w = S.week[S.week.length-1]; w.done = todayTasks().filter(x=>x.done).length;
+  }
+  save(); renderAll();
+  if (t.done) toast('Done — <b>' + t.title + '</b>');
+}
+function addTask(title, pid){
+  title = title.trim(); if (!title) return;
+  const t = {id:nid(), title, done:false, pri:'med', today: !pid};
+  if (pid) { const p = S.projects.find(x=>x.id===pid); p.tasks.push(t); }
+  else S.todayExtra.push(t);
+  const w = S.week[S.week.length-1]; w.done = todayTasks().filter(x=>x.done).length;
+  save(); renderAll();
+}
+document.addEventListener('click', e => {
+  const c = e.target.closest('[data-check]');
+  if (c) { toggleTask(c.dataset.pid || null, c.dataset.tid, c.dataset.check); return; }
+  const o = e.target.closest('[data-open-proj]');
+  if (o) { openProject(o.dataset.openProj); }
+});
+$('#add-task-btn').addEventListener('click', () => { addTask($('#new-task').value, null); $('#new-task').value=''; });
+$('#new-task').addEventListener('keydown', e => { if (e.key==='Enter'){ addTask(e.target.value, null); e.target.value=''; }});
+$('#pd-add-btn').addEventListener('click', () => { addTask($('#pd-new-task').value, currentProj); $('#pd-new-task').value=''; });
+$('#pd-new-task').addEventListener('keydown', e => { if (e.key==='Enter'){ addTask(e.target.value, currentProj); e.target.value=''; }});
+$('#back-btn').addEventListener('click', () => { currentProj = null; $('#proj-detail').style.display='none'; $('#proj-list-wrap').style.display='block'; renderProjects(); });
+
+/* ============================== TIMER ============================== */
+const MODES = {focus:25*60, short:5*60, long:15*60};
+const T = { mode:'focus', left:MODES.focus, running:false, endAt:0, int:null };
+const CIRC = 992.7;
+function drawTimer(){
+  const total = MODES[T.mode];
+  $('#dial-time').textContent = String(Math.floor(T.left/60)).padStart(2,'0') + ':' + String(T.left%60).padStart(2,'0');
+  $('#dial-prog').style.strokeDashoffset = (CIRC * (1 - T.left/total)).toFixed(1);
+  $('#dial-state').innerHTML = (T.running ? 'RUNNING' : (T.left < total ? 'PAUSED' : 'READY')) + ' · <em>' + T.mode.toUpperCase() + '</em>';
+  $('#t-toggle-tx').textContent = T.running ? 'Pause' : (T.left < total ? 'Resume' : 'Start');
+  $('#t-toggle-ic').innerHTML = T.running ? '<path d="M7 4h4v16H7zM13 4h4v16h-4z"/>' : '<path d="M7 4.5v15l13-7.5-13-7.5Z"/>';
+  const full = Math.min(4, S.sessionsToday);
+  $('#dots').innerHTML = [0,1,2,3].map(i => `<i class="${i < full ? 'full':''}"></i>`).join('');
+  $('#focus-note').innerHTML = 'Sessions today: <b>' + S.sessionsToday + '</b> · Focus banked: <b>' + fmtHM(S.todayFocus) + '</b>';
+}
+function setMode(m){
+  stopTick(); T.mode = m; T.left = MODES[m]; T.running = false;
+  $$('#modes button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  drawTimer();
+}
+function stopTick(){ if (T.int){ clearInterval(T.int); T.int = null; } }
+function startTick(){
+  T.endAt = Date.now() + T.left * 1000;
+  T.int = setInterval(() => {
+    T.left = Math.max(0, Math.round((T.endAt - Date.now())/1000));
+    drawTimer();
+    if (T.left <= 0) completeSession();
+  }, 200);
+}
+function completeSession(){
+  stopTick(); T.running = false;
+  try { const ctx = new (window.AudioContext||window.webkitAudioContext)(); const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = 880; g.gain.setValueAtTime(.12, ctx.currentTime); g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + .7);
+    o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + .75); } catch(e){}
+  if (T.mode === 'focus') {
+    S.sessionsToday++;
+    S.todayFocus += 25;
+    const w = S.week[S.week.length-1]; w.focus = S.todayFocus;
+    const p = S.projects.find(x=>x.id==='film'); if (p) p.focus += 25;
+    save(); renderAll();
+    toast('Session complete — <b>+25m</b> banked to your day');
+    setMode(S.sessionsToday % 4 === 0 ? 'long' : 'short');
+  } else {
+    toast('Break over — back to <b>focus</b>');
+    setMode('focus');
+  }
+  drawTimer();
+}
+$('#t-toggle').addEventListener('click', () => {
+  if (T.running) { stopTick(); T.running = false; }
+  else { T.running = true; startTick(); }
+  drawTimer();
+});
+$('#t-reset').addEventListener('click', () => { stopTick(); T.running = false; T.left = MODES[T.mode]; drawTimer(); });
+$$('#modes button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+
+/* ============================== ROUTER ============================== */
+function showView(name){
+  $$('.view').forEach(v => v.classList.toggle('active', v.id === 'v-' + name));
+  $$('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === name));
+  if (name === 'projects' && !currentProj) { $('#proj-detail').style.display='none'; $('#proj-list-wrap').style.display='block'; }
+  window.scrollTo({top:0});
+}
+function route(){
+  const name = (location.hash.replace('#/','') || 'dashboard').split('?')[0];
+  showView(['dashboard','projects','focus','analytics'].includes(name) ? name : 'dashboard');
+}
+window.addEventListener('hashchange', route);
+
+function renderAll(){ renderShared(); renderDashboard(); renderProjects(); renderAnalytics(); drawTimer(); }
+renderAll(); route(); drawTimer();
+</script>
+</body>
+</html>
